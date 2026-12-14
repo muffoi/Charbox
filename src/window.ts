@@ -1,5 +1,6 @@
+import type { App } from "./app";
 import { digits, escapeCommandMap } from "./common/unicode";
-import { pwrite, wrap } from "./common/utils";
+import { InvalidStateError, pwrite, wrap, type Writable } from "./common/utils";
 
 export enum EscapeCommand {
     CursorHome
@@ -16,28 +17,34 @@ interface RenderOptions {
     scanEscapeSequences?: boolean;
 }
 
-type Writable = { write: (data: string) => void };
-
-export class LiveWindow<I> {
+interface ConstructorOptions<I> {
     id: I;
-
-    // fractional sizes (% of screen)
+    stream: NodeJS.WriteStream;
     fracWidth: number;
     fracHeight: number;
+}
 
-    // absolute sizes (n chars)
-    abs?: {
-        originLine: number;
-        originColumn: number;
-        width: number;
-        height: number;
-    };
+interface TTYSubviewBounds {
+    originLine: number;
+    originColumn: number;
+    width: number;
+    height: number;
+}
 
+export class LiveWindow<I extends string | number> {
     private buffer: string;
-    private parent: Writable;
+    private parentStream: NodeJS.WriteStream;
+    private parentApp: App<I>;
+    private bounds?: TTYSubviewBounds;
 
-    constructor(parent: Writable, opts: { id: I; fracWidth: number; fracHeight: number }) {
-        this.parent = parent;
+    readonly id: I;
+    // fractional sizes (% of screen)
+    readonly fracWidth: number;
+    readonly fracHeight: number;
+
+    constructor(app: App<I>, opts: ConstructorOptions<I>) {
+        this.parentApp = app;
+        this.parentStream = opts.stream;
         this.id = opts.id;
         this.fracWidth = opts.fracWidth;
         this.fracHeight = opts.fracHeight;
@@ -45,20 +52,28 @@ export class LiveWindow<I> {
     }
 
     write(data: string) {
+        this.parentApp._ensureState("write", this.id);
         this.buffer += data;
     }
 
-    clear(data: string) {
+    clear() {
+        this.parentApp._ensureState("clear", this.id);
         this.buffer = "";
     }
 
+    setBounds(bounds: TTYSubviewBounds) {
+        this.parentApp._ensureState("setBounds", this.id);
+        this.bounds = bounds;
+    }
+
     render({ scanEscapeSequences }: RenderOptions = {}) {
-        if (typeof this.abs !== "object")
+        this.parentApp._ensureState("render", this.id);
+        if (typeof this.bounds !== "object")
             throw new TypeError(
                 `Window ${this.id} has unspecified size. Run app.redrawApp() before redrawing individual windows.`
             );
 
-        const wrapped = wrap(this.buffer, this.abs.width);
+        const wrapped = wrap(this.buffer, this.bounds.width);
         const isEscScanEnabled = scanEscapeSequences ?? true;
 
         // test
@@ -78,8 +93,8 @@ export class LiveWindow<I> {
 
         const flushLine = function (this: LiveWindow<I>) {
             renderBuffer += pwrite(
-                this.abs!.originLine + deltaLines,
-                this.abs!.originColumn + deltaColumns,
+                this.bounds!.originLine + deltaLines,
+                this.bounds!.originColumn + deltaColumns,
                 lineBuffer
             );
             lineBuffer = "";
@@ -143,6 +158,6 @@ export class LiveWindow<I> {
         }
 
         flushLine();
-        this.parent.write(renderBuffer);
+        this.parentStream.write(renderBuffer);
     }
 }

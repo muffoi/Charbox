@@ -2,37 +2,28 @@ import { $, inspect } from "bun";
 
 import { App, LayoutDirection } from "./app";
 
-const app = new App<0 | 1>({
+const app = App.from<0 | 1 | 2>({
     grid: {
         width: 5,
         height: 4
     },
     direction: LayoutDirection.Vertical,
     windows: [
-        { id: 0, size: 3 },
-        { id: 1, size: 2 }
+        { id: 0, size: 1 },
+        { id: 1, size: 2 },
+        { id: 2, size: 2 }
     ]
 });
 
-process.stdin.setRawMode(true);
-process.stdin.setEncoding("utf8");
-
-// Switch to alternate buffer + hide cur
-await $`tput smcup`;
-process.stdout.write("\x1b[?25l");
-
-async function quit(err?: Error) {
-    await $`tput rmcup`;
-    process.stdout.write("\x1b[?25h");
-    process.stdin.setRawMode(false);
+async function exit(err?: Error) {
+    await app.quit();
     if (err) console.log(inspect(err, { colors: true }));
     process.exit();
 }
-process.on("uncaughtException", (err) => quit(err));
 
-app.renderApp();
+process.on("uncaughtException", (err) => exit(err));
 
-const keybindMap = new Map<string, () => void>([["\u0003", quit]]);
+const keybindMap = new Map<string, () => void>([["\u0003", exit]]);
 const logs = app.getWindow(1);
 
 process.stdin.on("data", (data) => {

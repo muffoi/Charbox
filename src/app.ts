@@ -1,5 +1,7 @@
+import { $, inspect } from "bun";
+
 import { borders, style } from "./common/unicode";
-import { pwrite } from "./common/utils";
+import { InvalidStateError, pwrite } from "./common/utils";
 import { LiveWindow } from "./window";
 
 export enum LayoutDirection {
@@ -31,9 +33,14 @@ const term = process.stdout;
 let tWidth: number;
 let tHeight: number;
 
+let app: App<any> | null = null;
+
 setSize();
 
-process.on("SIGWINCH", setSize);
+process.on("SIGWINCH", () => {
+    setSize();
+    if (app) app.renderApp();
+});
 
 function setSize() {
     tWidth = term.columns;
@@ -44,39 +51,54 @@ export class App<I extends string | number> {
     private layout: ParentAppLayout<I>;
     private windows: Map<I, LiveWindow<I>> = new Map();
     private computed: LiveWindow<I>[] = [];
+    private isActive: boolean;
 
-    constructor(layout: ParentAppLayout<I>) {
+    private constructor(layout: ParentAppLayout<I>) {
         this.layout = layout;
+        this.isActive = true;
+
         const {
             grid: { width, height }
         } = layout;
 
         const isVertical = layout.direction;
 
-        let i = 0;
-
-        for (const win of layout.windows) {
-            const comp = new LiveWindow(term, {
-                id: win.id,
-                fracWidth: isVertical ? win.size / width : 1,
-                fracHeight: isVertical ? 1 : win.size / height
+        for (const winLayout of layout.windows) {
+            const window = new LiveWindow(this, {
+                stream: term,
+                id: winLayout.id,
+                fracWidth: isVertical ? winLayout.size / width : 1,
+                fracHeight: isVertical ? 1 : winLayout.size / height
             });
 
-            this.windows.set(win.id, comp);
-            this.computed[i] = comp;
-            i++;
+            this.windows.set(winLayout.id, window);
+            this.computed.push(window);
         }
 
-        process.on("SIGWINCH", () => this.renderApp());
+        process.stdin.setRawMode(true);
+        process.stdin.setEncoding("utf8");
+
+        // Switch to alternate buffer, hide cur, render
+        $`tput smcup`.then(() => {
+            process.stdout.write("\x1b[?25l");
+            this.renderApp();
+        });
+    }
+
+    static from<I extends string | number>(layout: ParentAppLayout<I>): App<I> {
+        if (!app) app = new App(layout);
+        return app;
     }
 
     getWindow(id: I): LiveWindow<I> {
+        this._ensureState("getWindow");
         const win = this.windows.get(id);
         if (!win) throw new TypeError(`Invalid window ID: ${id}`);
         return win;
     }
 
     renderApp() {
+        this._ensureState("renderApp");
         term.cursorTo(0, 0);
         term.clearScreenDown();
 
@@ -100,12 +122,12 @@ export class App<I extends string | number> {
                     renderBuffer += pwrite(ln, dist, style.border(borders.vertical));
                 }
 
-                win.abs = {
+                win.setBounds({
                     originColumn: originColumn,
                     originLine: 1,
                     width: dist - originColumn,
                     height: tHeight
-                };
+                });
 
                 dist += 1;
             } else {
@@ -116,12 +138,12 @@ export class App<I extends string | number> {
 
                 renderBuffer += pwrite(dist, 1, style.border(borders.horizontal.repeat(tWidth)));
 
-                win.abs = {
+                win.setBounds({
                     originColumn: 1,
                     originLine: originLine,
                     width: tWidth,
                     height: dist - originLine
-                };
+                });
 
                 dist += 1;
             }
@@ -132,25 +154,42 @@ export class App<I extends string | number> {
         const lastWin = this.computed.at(-1)!;
 
         if (isVertical) {
-            lastWin.abs = {
+            lastWin.setBounds({
                 originColumn: dist,
                 originLine: 1,
                 width: tWidth - dist,
                 height: tHeight
-            };
+            });
         } else {
-            lastWin.abs = {
+            lastWin.setBounds({
                 originColumn: 1,
                 originLine: dist,
                 width: tWidth,
                 height: tHeight - dist
-            };
+            });
         }
 
         lastWin.render();
         term.write(renderBuffer);
+    }
 
-        // test
-        Bun.write("test.json", JSON.stringify(this.computed, null, 4));
+    isRunning() {
+        return this.isActive;
+    }
+
+    async quit() {
+        this._ensureState("quit");
+        this.isActive = false;
+        app = null;
+        await $`tput rmcup`;
+        process.stdout.write("\x1b[?25h");
+        process.stdin.setRawMode(false);
+    }
+
+    _ensureState(method: string, id?: I) {
+        if (!this.isRunning())
+            throw new InvalidStateError(
+                `Cannot call '${method}' on ${typeof id === "undefined" ? "app" : `window (id: ${id})`} after disposal`
+            );
     }
 }
