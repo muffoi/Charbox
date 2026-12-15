@@ -1,5 +1,14 @@
 import type { App } from "./app";
-import { digits, EscapeCommand, escapeCommandMap } from "./common/unicode";
+import {
+    CharboxChar,
+    CharboxCommand,
+    charboxCommandMap,
+    digits,
+    EscapeCommand,
+    escapeCommandMap,
+    isReservedChar,
+    MAX_UNICODE_INTEGER
+} from "./common/unicode";
 import { InvalidStateError, pwrite, wrap, type Writable } from "./common/utils";
 
 interface EscapeContext {
@@ -28,6 +37,12 @@ interface TTYSubviewBounds {
     originColumn: number;
     width: number;
     height: number;
+}
+
+export enum ClearLineMode {
+    AfterCursor,
+    BeforeCursor,
+    WholeLine
 }
 
 const defaultConfig: WindowConfig = {
@@ -68,7 +83,7 @@ export class LiveWindow<I extends string | number> {
         this.writeBuffer += data;
     }
 
-    clear() {
+    resetBuffer() {
         this.parentApp._ensureState("clear", this.id);
         this.writeBuffer = "";
     }
@@ -76,6 +91,20 @@ export class LiveWindow<I extends string | number> {
     commit() {
         this.parentApp._ensureState("commit", this.id);
         this.frameBuffer = this.writeBuffer;
+    }
+
+    cursorTo(x: number, y: number) {
+        this.parentApp._ensureState("cursorTo", this.id);
+        if (x > MAX_UNICODE_INTEGER || y > MAX_UNICODE_INTEGER)
+            throw new RangeError(
+                `Cannot set cursor position to (${x}, ${y}). Position exceeds the maximum limit (window ${this.id})`
+            );
+        this.writeBuffer += CharboxChar.MoveTo + String.fromCharCode(x) + String.fromCharCode(y);
+    }
+
+    clearLine(mode: ClearLineMode) {
+        this.parentApp._ensureState("clearLine", this.id);
+        this.writeBuffer += CharboxChar.Clear + String.fromCharCode(mode);
     }
 
     setBounds(bounds: TTYSubviewBounds) {
@@ -93,9 +122,6 @@ export class LiveWindow<I extends string | number> {
         if (this.config.commitOnRender) this.commit();
 
         const wrapped = wrap(this.frameBuffer, this.bounds.width, this.config.keepBareCarriage);
-
-        // test
-        // Bun.write("text.json", JSON.stringify(wrapped));
 
         let renderBuffer = "",
             lineBuffer = "";
@@ -156,6 +182,30 @@ export class LiveWindow<I extends string | number> {
         } as const;
 
         for (let i = 0; i < wrapped.length; i++) {
+            if (isReservedChar(wrapped.charCodeAt(i))) {
+                const action = charboxCommandMap.get(wrapped[i]!);
+                if (typeof action === "number") {
+                    switch (action) {
+                        case CharboxCommand.MoveTo:
+                            commands.H(
+                                wrapped.charCodeAt(i + 1) + 1,
+                                wrapped.charCodeAt(i + 2) + 1
+                            );
+                            // skip x, y chars
+                            i += 2;
+                            break;
+                        case CharboxCommand.Clear:
+                            const mode = wrapped.charCodeAt(i + 1);
+
+                            if (mode === 0) commands.zeroK();
+                            else if (mode === 1) commands.oneK();
+                            else if (mode === 2) commands.twoK();
+                    }
+
+                    continue;
+                }
+            }
+
             const char = wrapped[i]!;
 
             switch (char) {
@@ -222,5 +272,10 @@ export class LiveWindow<I extends string | number> {
 
         flushLine();
         this.parentStream.write(renderBuffer);
+
+        // if (this.id === 2) {
+        //     Bun.write("test3.json", JSON.stringify(wrapped)); // test
+        //     Bun.write("test2.json", JSON.stringify(renderBuffer)); // test
+        // }
     }
 }

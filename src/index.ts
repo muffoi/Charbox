@@ -3,6 +3,7 @@ import chalk from "chalk";
 
 import { App, LayoutDirection } from "./app";
 import { benchSync } from "./common/perf";
+import { ClearLineMode } from "./window";
 
 const app = App.from<0 | 1 | 2>({
     grid: {
@@ -33,8 +34,10 @@ process.stdin.on("data", (data) => {
 
     if (typeof fn === "function") fn();
     else {
-        logs.clear();
-        logs.write(`\n${chalk.bold.yellow("Last input:")}\n\x1b[K${JSON.stringify(data)}`);
+        logs.resetBuffer();
+        logs.write(`\n${chalk.bold.yellow("Last input:")}\n`);
+        logs.write(JSON.stringify(data));
+        logs.clearLine(ClearLineMode.AfterCursor);
         logs.render();
     }
 });
@@ -57,11 +60,14 @@ logs.write("\rxxxx\x1b[2Kxxxx");
 
 const perf = app.getWindow(0);
 const time = app.getWindow(2);
-time.write(`\x1b[2;2H${chalk.gray(`PID: ${process.pid}`)}\n`);
+time.cursorTo(1, 1);
+time.write(chalk.gray(`PID: ${process.pid}`) + "\n");
 
 setInterval(() => {
-    time.write(chalk.green(`\x1b[2KUptime: ${Math.floor(process.uptime())} seconds\r`));
-    perf.clear();
-    perf.write(chalk.blue.italic(benchSync(() => time.render())) + "\x1b[K");
+    time.clearLine(ClearLineMode.WholeLine);
+    time.write(chalk.green(`Uptime: ${Math.floor(process.uptime())} seconds\r`));
+    perf.resetBuffer();
+    perf.write(chalk.blue.italic(benchSync(() => time.render())));
+    perf.clearLine(ClearLineMode.AfterCursor);
     perf.render();
 }, 1000);
