@@ -16,6 +16,7 @@ interface EscapeContext {
 interface WindowConfig {
     commitOnRender: boolean;
     scanEscapeSequences: boolean;
+    keepBareCarriage: boolean;
 }
 
 interface ConstructorOptions<I> {
@@ -35,7 +36,8 @@ interface TTYSubviewBounds {
 
 const defaultConfig: WindowConfig = {
     commitOnRender: true,
-    scanEscapeSequences: true
+    scanEscapeSequences: true,
+    keepBareCarriage: true
 };
 
 export class LiveWindow<I extends string | number> {
@@ -94,7 +96,7 @@ export class LiveWindow<I extends string | number> {
 
         if (this.config.commitOnRender) this.commit();
 
-        const wrapped = wrap(this.frameBuffer, this.bounds.width);
+        const wrapped = wrap(this.frameBuffer, this.bounds.width, this.config.keepBareCarriage);
 
         // test
         Bun.write("text.json", JSON.stringify(wrapped));

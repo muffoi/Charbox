@@ -38,6 +38,7 @@ process.stdin.on("data", (data) => {
 });
 
 const time = app.getWindow(2);
+time.write(`\x1b[2;2HPID: ${process.pid}\n`);
 
 setInterval(() => {
     time.write(`Uptime: ${Math.floor(process.uptime())} seconds\r`);
