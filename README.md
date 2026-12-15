@@ -6,10 +6,10 @@ Powerful utility for building complex fullscreen CLI apps
 > Compatibility is a priority to me and everything will be 100% compatible with both engines at full release.
 
 ## Features
-1. Runs on alternate buffer,
-2. automatic cleanup with a simple function, `await App.quit()`,
-3. automatic redraw on window scale changes,
-4. built in horizontal/vertical flexbox windowing,
+1. Runs on alternate buffer
+2. automatic cleanup with a simple function, `await App.quit()`
+3. automatic redraw on window scale changes
+4. built in horizontal/vertical flexbox windowing
 7. accesible control flow functions and manual re-render
 9. supports ANSI control flow sequences
 10. styling customization
