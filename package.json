@@ -1,9 +1,11 @@
 {
     "name": "charbox",
-    "module": "src/index.ts",
-    "main": "src/index.ts",
-    "type": "module",
     "private": true,
+    "description": "Powerful windowing utility for building fullscreen TUI apps",
+    "author": "muffoi",
+    "type": "module",
+    "main": "src/index.ts",
+    "module": "src/index.ts",
     "scripts": {
         "typecheck": "bun check"
     },
