@@ -1,6 +1,9 @@
 # Charbox [WIP]
 
 Powerful utility for building complex fullscreen CLI apps
+> [!NOTE]
+> The project currently relies on Bun-only APIs and <ins>will not run on Node.</ins>
+> Compatibility is a priority to me and everything will be 100% compatible with both engines at full release.
 
 ## Features
 1. Runs on alternate buffer,
