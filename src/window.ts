@@ -166,9 +166,17 @@ export class LiveWindow<I extends string | number> {
                                         commmand === EscapeCommand.CursorHome &&
                                         escapeCtx.ints.length === 2
                                     ) {
-                                        flushLine();
-                                        deltaLines = escapeCtx.ints[0]! - 1;
-                                        deltaColumns = escapeCtx.ints[1]! - 1;
+                                        const [ln, col] = escapeCtx.ints as [number, number];
+                                        if (
+                                            ln > 0 &&
+                                            ln <= this.bounds.height &&
+                                            col > 0 &&
+                                            col <= this.bounds.width
+                                        ) {
+                                            flushLine();
+                                            deltaLines = ln - 1;
+                                            deltaColumns = ln - 1;
+                                        }
                                     }
                                 } else lineBuffer += escapeCtx.textBuffer + char;
 
