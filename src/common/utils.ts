@@ -2,8 +2,6 @@ import { wrapAnsi } from "bun";
 
 import { CARRIAGE_RETURN_REPLACE } from "./unicode";
 
-export type Writable = { write: (data: string) => void };
-
 export function pwrite(ln: number, col: number, data: string): string {
     return `\x1b[${Math.round(ln)};${Math.round(col)}H${data}`;
 }

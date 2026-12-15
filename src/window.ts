@@ -9,7 +9,7 @@ import {
     isReservedChar,
     MAX_UNICODE_INTEGER
 } from "./common/unicode";
-import { InvalidStateError, pwrite, wrap, type Writable } from "./common/utils";
+import { pwrite, wrap } from "./common/utils";
 
 interface EscapeContext {
     isActive: boolean;
@@ -32,7 +32,7 @@ interface ConstructorOptions<I> {
     config?: Partial<WindowConfig>;
 }
 
-interface TTYSubviewBounds {
+export interface TTYSubviewBounds {
     originLine: number;
     originColumn: number;
     width: number;

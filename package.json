@@ -1,10 +1,10 @@
 {
     "name": "charbox",
-    "module": "index.ts",
+    "module": "src/index.ts",
+    "main": "src/index.ts",
     "type": "module",
     "private": true,
     "scripts": {
-        "start": "bun src/index",
         "typecheck": "bun check"
     },
     "devDependencies": {
@@ -12,8 +12,5 @@
     },
     "peerDependencies": {
         "typescript": "^7"
-    },
-    "dependencies": {
-        "chalk": "^6.0.1"
     }
 }

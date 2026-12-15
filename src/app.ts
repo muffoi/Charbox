@@ -1,6 +1,6 @@
-import { $, inspect } from "bun";
+import { $ } from "bun";
 
-import { borders, style } from "./common/unicode";
+import { borders } from "./common/unicode";
 import { InvalidStateError, pwrite } from "./common/utils";
 import { LiveWindow, type WindowConfig } from "./window";
 
@@ -9,7 +9,7 @@ export enum LayoutDirection {
     Vertical = 1
 }
 
-interface Window<I> {
+export interface Window<I> {
     id: I;
     size: number;
     config?: Partial<WindowConfig>;
@@ -21,11 +21,16 @@ interface AppLayout<I> {
     windows: Window<I>[];
 }
 
-interface ParentAppLayout<I> {
+export interface ParentAppStyleConfig {
+    border: (text: string) => string;
+}
+
+export interface ParentAppLayout<I> {
     grid: {
         width: number;
         height: number;
     };
+    style?: Partial<ParentAppStyleConfig>;
     direction: LayoutDirection;
     windows: Window<I>[];
 }
@@ -48,15 +53,26 @@ function setSize() {
     tHeight = term.rows;
 }
 
+const noStyle = (text: string) => text;
+
+const defaultStyleConfig: ParentAppStyleConfig = {
+    border: noStyle
+};
+
 export class App<I extends string | number> {
     private layout: ParentAppLayout<I>;
     private windows: Map<I, LiveWindow<I>> = new Map();
     private computed: LiveWindow<I>[] = [];
     private isActive: boolean;
+    private style: ParentAppStyleConfig;
 
     private constructor(layout: ParentAppLayout<I>) {
         this.layout = layout;
         this.isActive = true;
+        this.style = {
+            ...defaultStyleConfig,
+            ...(layout.style ?? {})
+        };
 
         const {
             grid: { width, height }
@@ -121,7 +137,7 @@ export class App<I extends string | number> {
                 dist += win.fracWidth * width;
 
                 for (let ln = 1; ln <= tHeight; ln++) {
-                    renderBuffer += pwrite(ln, dist, style.border(borders.vertical));
+                    renderBuffer += pwrite(ln, dist, this.style.border(borders.vertical));
                 }
 
                 win.setBounds({
@@ -138,7 +154,11 @@ export class App<I extends string | number> {
 
                 dist += win.fracHeight * height;
 
-                renderBuffer += pwrite(dist, 1, style.border(borders.horizontal.repeat(tWidth)));
+                renderBuffer += pwrite(
+                    dist,
+                    1,
+                    this.style.border(borders.horizontal.repeat(tWidth))
+                );
 
                 win.setBounds({
                     originColumn: 1,
