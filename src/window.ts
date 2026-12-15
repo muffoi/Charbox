@@ -1,10 +1,6 @@
 import type { App } from "./app";
-import { digits, escapeCommandMap } from "./common/unicode";
+import { digits, EscapeCommand, escapeCommandMap } from "./common/unicode";
 import { InvalidStateError, pwrite, wrap, type Writable } from "./common/utils";
-
-export enum EscapeCommand {
-    CursorHome
-}
 
 interface EscapeContext {
     isActive: boolean;
@@ -99,7 +95,7 @@ export class LiveWindow<I extends string | number> {
         const wrapped = wrap(this.frameBuffer, this.bounds.width, this.config.keepBareCarriage);
 
         // test
-        Bun.write("text.json", JSON.stringify(wrapped));
+        // Bun.write("text.json", JSON.stringify(wrapped));
 
         let renderBuffer = "",
             lineBuffer = "";
@@ -113,14 +109,51 @@ export class LiveWindow<I extends string | number> {
             textBuffer: ""
         };
 
-        const flushLine = function (this: LiveWindow<I>) {
+        const that = this;
+
+        const flushLine = () => {
             renderBuffer += pwrite(
-                this.bounds!.originLine + deltaLines,
-                this.bounds!.originColumn + deltaColumns,
+                that.bounds!.originLine + deltaLines,
+                that.bounds!.originColumn + deltaColumns,
                 lineBuffer
             );
             lineBuffer = "";
-        }.bind(this);
+        };
+
+        const commands = {
+            H(ln: number, col: number) {
+                if (ln > 0 && ln <= that.bounds!.height && col > 0 && col <= that.bounds!.width) {
+                    flushLine();
+                    deltaLines = ln - 1;
+                    deltaColumns = col - 1;
+                }
+            },
+            /** Clear from cursor to the end */
+            zeroK() {
+                const width = Bun.stringWidth(lineBuffer);
+                lineBuffer += " ".repeat(that.bounds!.width - width);
+                flushLine();
+                deltaColumns += width;
+            },
+            /** Clear from start to cursor */
+            oneK() {
+                const width = Bun.stringWidth(lineBuffer);
+                const xOffset = deltaColumns + width;
+                flushLine();
+                deltaColumns = 0;
+                lineBuffer = " ".repeat(xOffset);
+            },
+            /** Clear entire line (keep cursor) */
+            twoK() {
+                const width = Bun.stringWidth(lineBuffer);
+                const xOffset = deltaColumns + width;
+                flushLine();
+                deltaColumns = 0;
+                lineBuffer = " ".repeat(that.bounds!.width);
+                flushLine();
+                deltaColumns = xOffset;
+            }
+        } as const;
 
         for (let i = 0; i < wrapped.length; i++) {
             const char = wrapped[i]!;
@@ -165,18 +198,18 @@ export class LiveWindow<I extends string | number> {
                                     if (
                                         commmand === EscapeCommand.CursorHome &&
                                         escapeCtx.ints.length === 2
+                                    )
+                                        commands.H(...(escapeCtx.ints as [number, number]));
+
+                                    if (
+                                        commmand === EscapeCommand.ClearLine &&
+                                        escapeCtx.ints.length < 2
                                     ) {
-                                        const [ln, col] = escapeCtx.ints as [number, number];
-                                        if (
-                                            ln > 0 &&
-                                            ln <= this.bounds.height &&
-                                            col > 0 &&
-                                            col <= this.bounds.width
-                                        ) {
-                                            flushLine();
-                                            deltaLines = ln - 1;
-                                            deltaColumns = ln - 1;
-                                        }
+                                        const [mode] = escapeCtx.ints;
+
+                                        if (!mode) commands.zeroK();
+                                        else if (mode === 1) commands.oneK();
+                                        else if (mode === 2) commands.twoK();
                                     }
                                 } else lineBuffer += escapeCtx.textBuffer + char;
 
