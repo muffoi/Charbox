@@ -9,7 +9,7 @@ interface EscapeContext {
     textBuffer: string;
 }
 
-interface WindowConfig {
+export interface WindowConfig {
     commitOnRender: boolean;
     scanEscapeSequences: boolean;
     keepBareCarriage: boolean;

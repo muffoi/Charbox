@@ -2,7 +2,7 @@ import { $, inspect } from "bun";
 
 import { borders, style } from "./common/unicode";
 import { InvalidStateError, pwrite } from "./common/utils";
-import { LiveWindow } from "./window";
+import { LiveWindow, type WindowConfig } from "./window";
 
 export enum LayoutDirection {
     Horizontal = 0,
@@ -10,8 +10,9 @@ export enum LayoutDirection {
 }
 
 interface Window<I> {
-    size: number;
     id: I;
+    size: number;
+    config?: Partial<WindowConfig>;
 }
 
 interface AppLayout<I> {
@@ -68,7 +69,8 @@ export class App<I extends string | number> {
                 stream: term,
                 id: winLayout.id,
                 fracWidth: isVertical ? winLayout.size / width : 1,
-                fracHeight: isVertical ? 1 : winLayout.size / height
+                fracHeight: isVertical ? 1 : winLayout.size / height,
+                config: winLayout.config
             });
 
             this.windows.set(winLayout.id, window);
