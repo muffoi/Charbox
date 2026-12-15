@@ -1,23 +1,43 @@
-# charbox
+# Charbox [WIP]
 
-To install dependencies:
+Powerful utility for building complex fullscreen CLI apps
 
+## Features
+1. Runs on alternate buffer,
+2. automatic cleanup with a simple function, `await App.quit()`,
+3. automatic redraw on window scale changes,
+4. built in horizontal/vertical flexbox windowing,
+7. accesible control flow functions and manual re-render
+9. supports ANSI control flow sequences
+10. styling customization
+
+## Roadmap
+- [x] Control flow functions
+- [ ] In-class input handling
+- [ ] Keyboard shortcuts
+- [ ] Improved render performance
+- [ ] Node.js support
+- [ ] NPM package
+- [ ] Sublayouts
+- [ ] coming soon...
+
+## Contributing
+1. Clone with `git clone https://github.com/muffoi/Charbox.git`
+2. Install dependencies
+   ```bash
+   cd Charbox
+   bun install
+
+   # Install deps for testing package
+   cd test
+   bun install
+   ```
+Development commands:
 ```bash
-bun install
-```
-
-To run:
-
-```bash
+# Run test app, quit with Ctrl+C
+cd test
 bun start
+
+# Format (in main directory)
+bun fmt
 ```
-
-To type check:
-
-```bash
-bun check
-```
-
-Run `bun fmt` to format the code.
-
-This project was created using `bun init` in bun v1.4.5. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
