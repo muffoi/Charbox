@@ -13,8 +13,9 @@ interface EscapeContext {
     textBuffer: string;
 }
 
-interface RenderOptions {
-    scanEscapeSequences?: boolean;
+interface WindowConfig {
+    commitOnRender: boolean;
+    scanEscapeSequences: boolean;
 }
 
 interface ConstructorOptions<I> {
@@ -22,6 +23,7 @@ interface ConstructorOptions<I> {
     stream: NodeJS.WriteStream;
     fracWidth: number;
     fracHeight: number;
+    config?: Partial<WindowConfig>;
 }
 
 interface TTYSubviewBounds {
@@ -31,10 +33,17 @@ interface TTYSubviewBounds {
     height: number;
 }
 
+const defaultConfig: WindowConfig = {
+    commitOnRender: true,
+    scanEscapeSequences: true
+};
+
 export class LiveWindow<I extends string | number> {
-    private buffer: string;
-    private parentStream: NodeJS.WriteStream;
     private parentApp: App<I>;
+    private parentStream: NodeJS.WriteStream;
+    private config: WindowConfig;
+    private writeBuffer: string;
+    private frameBuffer: string;
     private bounds?: TTYSubviewBounds;
 
     readonly id: I;
@@ -48,17 +57,27 @@ export class LiveWindow<I extends string | number> {
         this.id = opts.id;
         this.fracWidth = opts.fracWidth;
         this.fracHeight = opts.fracHeight;
-        this.buffer = "";
+        this.config = {
+            ...defaultConfig,
+            ...(opts.config ?? {})
+        };
+        this.writeBuffer = "";
+        this.frameBuffer = "";
     }
 
     write(data: string) {
         this.parentApp._ensureState("write", this.id);
-        this.buffer += data;
+        this.writeBuffer += data;
     }
 
     clear() {
         this.parentApp._ensureState("clear", this.id);
-        this.buffer = "";
+        this.writeBuffer = "";
+    }
+
+    commit() {
+        this.parentApp._ensureState("commit", this.id);
+        this.frameBuffer = this.writeBuffer;
     }
 
     setBounds(bounds: TTYSubviewBounds) {
@@ -66,15 +85,16 @@ export class LiveWindow<I extends string | number> {
         this.bounds = bounds;
     }
 
-    render({ scanEscapeSequences }: RenderOptions = {}) {
+    render() {
         this.parentApp._ensureState("render", this.id);
         if (typeof this.bounds !== "object")
             throw new TypeError(
                 `Window ${this.id} has unspecified size. Run app.redrawApp() before redrawing individual windows.`
             );
 
-        const wrapped = wrap(this.buffer, this.bounds.width);
-        const isEscScanEnabled = scanEscapeSequences ?? true;
+        if (this.config.commitOnRender) this.commit();
+
+        const wrapped = wrap(this.frameBuffer, this.bounds.width);
 
         // test
         Bun.write("text.json", JSON.stringify(wrapped));
@@ -118,7 +138,7 @@ export class LiveWindow<I extends string | number> {
                     break;
 
                 default:
-                    if (isEscScanEnabled) {
+                    if (this.config.scanEscapeSequences) {
                         if (char === "\x1b" && wrapped[i + 1] === "[") {
                             escapeCtx.isActive = true;
                             escapeCtx.ints = [];

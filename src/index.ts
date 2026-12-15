@@ -31,7 +31,15 @@ process.stdin.on("data", (data) => {
 
     if (typeof fn === "function") fn();
     else {
-        logs.write(JSON.stringify(data));
+        logs.clear();
+        logs.write(`\nLast input:\n${JSON.stringify(data)}`);
         logs.render();
     }
 });
+
+const time = app.getWindow(2);
+
+setInterval(() => {
+    time.write(`Uptime: ${Math.floor(process.uptime())} seconds\r`);
+    time.render();
+}, 1000);

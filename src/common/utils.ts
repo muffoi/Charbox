@@ -7,7 +7,7 @@ export function pwrite(ln: number, col: number, data: string): string {
 }
 
 export function wrap(data: string, columns: number): string {
-    return wrapAnsi(data, Math.floor(columns), { hard: true, wordWrap: false });
+    return wrapAnsi(data, Math.floor(columns), { hard: true, wordWrap: false,  trim: false });
 }
 
 export class InvalidStateError extends Error {
